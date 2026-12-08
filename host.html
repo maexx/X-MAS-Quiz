@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎄 X-MAS Quiz - Host</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="snow"></div>
+
+  <main class="card">
+    <header>
+      <h1>🎅 X-MAS Quiz</h1>
+      <p class="subtitle">Host-Ansicht</p>
+    </header>
+
+    <section id="lobby-section">
+      <div id="qr-wrap">
+        <canvas id="qr-canvas"></canvas>
+      </div>
+      <p>Mit dem Handy scannen oder Link öffnen:</p>
+      <p id="join-url" class="join-url"></p>
+
+      <h3>Mitspieler (<span id="player-count">0</span>)</h3>
+      <ul id="player-list" class="player-list"></ul>
+
+      <button id="start-btn" disabled>Spiel starten</button>
+    </section>
+
+    <section id="question-section" class="hidden">
+      <p id="question-counter"></p>
+      <h2 id="question-text"></h2>
+      <p id="answered-count"></p>
+      <button id="reveal-btn">Auswertung zeigen</button>
+    </section>
+
+    <section id="reveal-section" class="hidden">
+      <h2>📊 Zwischenstand</h2>
+      <p id="correct-answer-text"></p>
+      <ol id="scoreboard" class="player-list"></ol>
+      <button id="next-btn">Nächste Frage</button>
+    </section>
+
+    <section id="finished-section" class="hidden">
+      <h2>🏆 Endergebnis</h2>
+      <ol id="final-scoreboard" class="player-list"></ol>
+    </section>
+
+    <p class="back-link">
+      <a href="index.html">&larr; Zur Startseite</a> ·
+      <button id="reset-btn" class="link-btn">Neues Spiel</button>
+    </p>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="questions.js"></script>
+  <script src="host.js"></script>
+</body>
+</html>

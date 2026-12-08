@@ -1,0 +1,149 @@
+const gameRef = db.ref("game");
+
+const joinSection = document.getElementById("join-section");
+const waitingSection = document.getElementById("waiting-section");
+const questionSection = document.getElementById("question-section");
+const revealSection = document.getElementById("reveal-section");
+const finishedSection = document.getElementById("finished-section");
+
+const nameInput = document.getElementById("name-input");
+const joinBtn = document.getElementById("join-btn");
+const playerNameDisplay = document.getElementById("player-name-display");
+const playerCountEl = document.getElementById("player-count");
+const playerListEl = document.getElementById("player-list");
+
+const questionCounter = document.getElementById("question-counter");
+const questionText = document.getElementById("question-text");
+const answersEl = document.getElementById("answers");
+const answeredHint = document.getElementById("answered-hint");
+
+const revealHeadline = document.getElementById("reveal-headline");
+const correctAnswerText = document.getElementById("correct-answer-text");
+const scoreboardEl = document.getElementById("scoreboard");
+const finalScoreboardEl = document.getElementById("final-scoreboard");
+
+let playerId = localStorage.getItem("xmasQuizPlayerId");
+let playerName = localStorage.getItem("xmasQuizPlayerName");
+let players = {};
+let currentQuestionIndex = 0;
+let hasAnsweredCurrent = false;
+
+function showSection(state) {
+  const joined = !!playerId;
+  joinSection.classList.toggle("hidden", joined);
+  waitingSection.classList.toggle("hidden", !joined || state !== "lobby");
+  questionSection.classList.toggle("hidden", !joined || state !== "question");
+  revealSection.classList.toggle("hidden", !joined || state !== "reveal");
+  finishedSection.classList.toggle("hidden", !joined || state !== "finished");
+}
+
+function renderScoreboard(targetEl) {
+  const sorted = Object.values(players).sort((a, b) => (b.score || 0) - (a.score || 0));
+  targetEl.innerHTML = "";
+  sorted.forEach((player) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${player.name}</span><span class="badge">${player.score || 0}</span>`;
+    targetEl.appendChild(li);
+  });
+}
+
+async function joinGame() {
+  const name = nameInput.value.trim();
+  if (!name) return;
+  const newPlayerRef = gameRef.child("players").push();
+  await newPlayerRef.set({ name, score: 0 });
+  playerId = newPlayerRef.key;
+  playerName = name;
+  localStorage.setItem("xmasQuizPlayerId", playerId);
+  localStorage.setItem("xmasQuizPlayerName", playerName);
+  playerNameDisplay.textContent = playerName;
+  showSection(lastKnownState);
+}
+
+joinBtn.addEventListener("click", joinGame);
+nameInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") joinGame();
+});
+
+function renderQuestion() {
+  const current = QUESTIONS[currentQuestionIndex];
+  if (!current) return;
+  questionCounter.textContent = `Frage ${currentQuestionIndex + 1} von ${QUESTIONS.length}`;
+  questionText.textContent = current.question;
+  answersEl.innerHTML = "";
+  answeredHint.classList.toggle("hidden", !hasAnsweredCurrent);
+
+  current.answers.forEach((answer, index) => {
+    const btn = document.createElement("button");
+    btn.className = "answer-btn";
+    btn.textContent = answer;
+    btn.disabled = hasAnsweredCurrent;
+    btn.addEventListener("click", () => submitAnswer(index));
+    answersEl.appendChild(btn);
+  });
+}
+
+async function submitAnswer(index) {
+  if (hasAnsweredCurrent || !playerId) return;
+  hasAnsweredCurrent = true;
+  await gameRef.child(`answers/${currentQuestionIndex}/${playerId}`).set({
+    answerIndex: index,
+    time: Date.now(),
+  });
+  renderQuestion();
+}
+
+let lastKnownState = "lobby";
+
+gameRef.child("players").on("value", (snap) => {
+  players = snap.val() || {};
+  playerCountEl.textContent = Object.keys(players).length;
+  playerListEl.innerHTML = "";
+  Object.values(players).forEach((p) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${p.name}</span>`;
+    playerListEl.appendChild(li);
+  });
+  renderScoreboard(scoreboardEl);
+  renderScoreboard(finalScoreboardEl);
+
+  // Falls der Raum zurückgesetzt wurde, erneut beitreten lassen.
+  if (playerId && !players[playerId]) {
+    playerId = null;
+    localStorage.removeItem("xmasQuizPlayerId");
+    localStorage.removeItem("xmasQuizPlayerName");
+  }
+  showSection(lastKnownState);
+});
+
+gameRef.child("state").on("value", (snap) => {
+  lastKnownState = snap.val() || "lobby";
+  if (lastKnownState === "question") {
+    hasAnsweredCurrent = false;
+  }
+  showSection(lastKnownState);
+  if (lastKnownState === "question") renderQuestion();
+  if (lastKnownState === "reveal") renderReveal();
+});
+
+gameRef.child("currentQuestionIndex").on("value", (snap) => {
+  currentQuestionIndex = snap.val() || 0;
+  gameRef.child(`answers/${currentQuestionIndex}/${playerId}`).once("value").then((answerSnap) => {
+    hasAnsweredCurrent = answerSnap.exists();
+    if (lastKnownState === "question") renderQuestion();
+  });
+});
+
+async function renderReveal() {
+  const current = QUESTIONS[currentQuestionIndex];
+  if (!current || !playerId) return;
+  const answerSnap = await gameRef.child(`answers/${currentQuestionIndex}/${playerId}`).once("value");
+  const myAnswer = answerSnap.val();
+  const wasCorrect = myAnswer && myAnswer.answerIndex === current.correct;
+  revealHeadline.textContent = wasCorrect ? "✅ Richtig!" : "❌ Leider falsch";
+  correctAnswerText.textContent = `Richtige Antwort: ${current.answers[current.correct]}`;
+}
+
+if (playerId) {
+  playerNameDisplay.textContent = playerName || "";
+}

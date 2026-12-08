@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎄 X-MAS Quiz - Mitspielen</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="snow"></div>
+
+  <main class="card">
+    <header>
+      <h1>🎅 X-MAS Quiz</h1>
+      <p class="subtitle">Mitspielen</p>
+    </header>
+
+    <section id="join-section">
+      <label for="name-input">Dein Name:</label>
+      <input id="name-input" type="text" maxlength="20" placeholder="z. B. Max" />
+      <button id="join-btn">Beitreten</button>
+    </section>
+
+    <section id="waiting-section" class="hidden">
+      <p>Hallo <strong id="player-name-display"></strong>! 🎄</p>
+      <p>Warte, bis der Host das Spiel startet …</p>
+      <h3>Mitspieler (<span id="player-count">0</span>)</h3>
+      <ul id="player-list" class="player-list"></ul>
+    </section>
+
+    <section id="question-section" class="hidden">
+      <p id="question-counter"></p>
+      <h2 id="question-text"></h2>
+      <div id="answers"></div>
+      <p id="answered-hint" class="hidden">Antwort gesendet, warte auf die anderen …</p>
+    </section>
+
+    <section id="reveal-section" class="hidden">
+      <h2 id="reveal-headline"></h2>
+      <p id="correct-answer-text"></p>
+      <h3>Zwischenstand</h3>
+      <ol id="scoreboard" class="player-list"></ol>
+    </section>
+
+    <section id="finished-section" class="hidden">
+      <h2>🏆 Endergebnis</h2>
+      <ol id="final-scoreboard" class="player-list"></ol>
+      <p>Danke fürs Mitspielen! 🎅</p>
+    </section>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="questions.js"></script>
+  <script src="play.js"></script>
+</body>
+</html>
