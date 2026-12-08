@@ -31,9 +31,24 @@ let currentState = "lobby";
 let currentQuestionIndex = 0;
 let currentGuessActualValue = 0;
 let questionStartedAt = null;
+let questionOrder = [];
 let timerIntervalId = null;
 let revealInProgress = false;
 const ANSWER_TIME_MS = 10000;
+
+function shuffleIndices(length) {
+  const arr = Array.from({ length }, (_, i) => i);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function getCurrentQuestion() {
+  const idx = questionOrder[currentQuestionIndex];
+  return QUESTIONS[idx !== undefined ? idx : currentQuestionIndex];
+}
 
 function startTimerBar(startedAt) {
   if (timerIntervalId) {
@@ -164,13 +179,22 @@ gameRef.child("state").on("value", (snap) => {
 
 gameRef.child("currentQuestionIndex").on("value", (snap) => {
   currentQuestionIndex = snap.val() || 0;
-  const current = QUESTIONS[currentQuestionIndex];
+  updateQuestionDisplay();
+});
+
+gameRef.child("questionOrder").on("value", (snap) => {
+  questionOrder = snap.val() || [];
+  updateQuestionDisplay();
+});
+
+function updateQuestionDisplay() {
+  const current = getCurrentQuestion();
   if (!current) return;
   questionCounter.textContent = `Frage ${currentQuestionIndex + 1} von ${QUESTIONS.length}`;
   questionEmoji.textContent = current.emoji || "";
   questionText.textContent = current.question;
   renderGuessHelper(current);
-});
+}
 
 gameRef.child("questionStartedAt").on("value", (snap) => {
   questionStartedAt = snap.val();
@@ -188,7 +212,12 @@ gameRef.child("answers").on("value", (snap) => {
 });
 
 startBtn.addEventListener("click", () => {
-  gameRef.update({ state: "question", currentQuestionIndex: 0, questionStartedAt: firebase.database.ServerValue.TIMESTAMP });
+  gameRef.update({
+    state: "question",
+    currentQuestionIndex: 0,
+    questionStartedAt: firebase.database.ServerValue.TIMESTAMP,
+    questionOrder: shuffleIndices(QUESTIONS.length),
+  });
 });
 
 revealBtn.addEventListener("click", revealAnswer);
@@ -200,7 +229,7 @@ async function revealAnswer() {
     clearInterval(timerIntervalId);
     timerIntervalId = null;
   }
-  const current = QUESTIONS[currentQuestionIndex];
+  const current = getCurrentQuestion();
   const answersSnap = await gameRef.child(`answers/${currentQuestionIndex}`).once("value");
   const answers = answersSnap.val() || {};
   const updates = {};

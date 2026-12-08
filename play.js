@@ -33,8 +33,14 @@ let hasAnsweredCurrent = false;
 let timeExpired = false;
 let lastKnownState = "lobby";
 let questionStartedAt = null;
+let questionOrder = [];
 let timerIntervalId = null;
 const ANSWER_TIME_MS = 10000;
+
+function getCurrentQuestion() {
+  const idx = questionOrder[currentQuestionIndex];
+  return QUESTIONS[idx !== undefined ? idx : currentQuestionIndex];
+}
 
 function startTimerBar(startedAt) {
   if (timerIntervalId) {
@@ -111,7 +117,7 @@ nameInput.addEventListener("keydown", (e) => {
 });
 
 function renderQuestion() {
-  const current = QUESTIONS[currentQuestionIndex];
+  const current = getCurrentQuestion();
   if (!current) return;
   questionCounter.textContent = `Frage ${currentQuestionIndex + 1} von ${QUESTIONS.length}`;
   questionEmoji.textContent = current.emoji || "";
@@ -239,13 +245,18 @@ gameRef.child("currentQuestionIndex").on("value", (snap) => {
   });
 });
 
+gameRef.child("questionOrder").on("value", (snap) => {
+  questionOrder = snap.val() || [];
+  if (lastKnownState === "question") renderQuestion();
+});
+
 gameRef.child("questionStartedAt").on("value", (snap) => {
   questionStartedAt = snap.val();
   if (lastKnownState === "question") startTimerBar(questionStartedAt);
 });
 
 async function renderReveal() {
-  const current = QUESTIONS[currentQuestionIndex];
+  const current = getCurrentQuestion();
   if (!current || !playerId) return;
   const roundSnap = await gameRef.child(`answers/${currentQuestionIndex}`).once("value");
   const round = roundSnap.val() || {};
