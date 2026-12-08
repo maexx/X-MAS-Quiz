@@ -65,9 +65,10 @@ function showSection(state) {
 function renderScoreboard(targetEl) {
   // Nur bereits ausgewertete Fragen fließen in die Balkenanzeige ein.
   const maxRevealedIndex = lastKnownState === "question" ? currentQuestionIndex - 1 : currentQuestionIndex;
+  const showRank = targetEl === finalScoreboardEl;
   const sorted = Object.entries(players).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
   targetEl.innerHTML = "";
-  sorted.forEach(([playerId, player]) => {
+  sorted.forEach(([playerId, player], index) => {
     let barsHtml = "";
     for (let i = 0; i <= maxRevealedIndex; i++) {
       const winners = (allAnswers[i] && allAnswers[i]._winners) || [];
@@ -76,7 +77,8 @@ function renderScoreboard(targetEl) {
       barsHtml += `<span class="bar ${correct ? "bar-correct" : "bar-wrong"}"></span>`;
     }
     const li = document.createElement("li");
-    li.innerHTML = `<span>${player.name}</span><span class="bars">${barsHtml}</span><span class="badge">${player.score || 0}</span>`;
+    const rankHtml = showRank ? `<span class="rank">${index + 1}.</span>` : "";
+    li.innerHTML = `${rankHtml}<span>${player.name}</span><span class="bars">${barsHtml}</span><span class="badge">${player.score || 0}</span>`;
     targetEl.appendChild(li);
   });
 }

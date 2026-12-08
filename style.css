@@ -276,6 +276,12 @@ h1 {
   font-weight: bold;
 }
 
+.rank {
+  font-weight: bold;
+  color: #ffd60a;
+  min-width: 1.5rem;
+}
+
 #name-input,
 .text-input {
   width: 100%;
