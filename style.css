@@ -1,0 +1,159 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: linear-gradient(180deg, #0b3d2e 0%, #0f5132 50%, #0b3d2e 100%);
+  color: #fff;
+  overflow-x: hidden;
+  position: relative;
+}
+
+.card {
+  position: relative;
+  z-index: 1;
+  width: min(520px, 90vw);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 16px;
+  padding: 2rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  margin: 2rem 0;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+h1 {
+  margin: 0;
+  color: #e63946;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+
+.subtitle {
+  margin: 0.25rem 0 0;
+  color: #f1faee;
+  opacity: 0.85;
+}
+
+#progress-wrap {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  height: 8px;
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+}
+
+#progress-bar {
+  height: 100%;
+  width: 0%;
+  background: #e63946;
+  transition: width 0.3s ease;
+}
+
+#question-counter {
+  margin: 0;
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+
+#question-text {
+  margin: 0.25rem 0 1.25rem;
+  color: #ffd60a;
+}
+
+#answers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.answer-btn {
+  padding: 0.75rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.answer-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+  transform: translateY(-1px);
+}
+
+.answer-btn.correct {
+  background: #2a9d8f;
+  border-color: #2a9d8f;
+}
+
+.answer-btn.wrong {
+  background: #e63946;
+  border-color: #e63946;
+}
+
+.answer-btn:disabled {
+  cursor: default;
+}
+
+#result {
+  text-align: center;
+}
+
+#result.hidden,
+#quiz.hidden {
+  display: none;
+}
+
+#restart-btn {
+  margin-top: 1rem;
+  padding: 0.6rem 1.5rem;
+  border: none;
+  border-radius: 10px;
+  background: #e63946;
+  color: #fff;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+#restart-btn:hover {
+  background: #c1121f;
+}
+
+.snow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: radial-gradient(2px 2px at 20% 20%, #fff, transparent),
+    radial-gradient(2px 2px at 60% 40%, #fff, transparent),
+    radial-gradient(3px 3px at 80% 10%, #fff, transparent),
+    radial-gradient(2px 2px at 40% 70%, #fff, transparent),
+    radial-gradient(2px 2px at 10% 90%, #fff, transparent),
+    radial-gradient(3px 3px at 90% 60%, #fff, transparent);
+  background-repeat: repeat;
+  background-size: 200px 200px;
+  animation: fall 10s linear infinite;
+  opacity: 0.5;
+}
+
+@keyframes fall {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 200px;
+  }
+}
