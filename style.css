@@ -289,6 +289,25 @@ h1 {
   min-width: 1.5rem;
 }
 
+.music-btn {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.music-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
 #name-input,
 .text-input {
   width: 100%;

@@ -309,18 +309,6 @@ async function renderReveal() {
     revealHeadline.textContent = wasCorrect ? "✅ Richtig!" : "❌ Leider falsch";
     correctAnswerText.textContent = `Deine Antwort: ${myAnswerText} — Richtige Antwort: ${current.answers[current.correct]}`;
   }
-  } else if (current.type === "guess") {
-    const myAnswer = round[playerId];
-    revealHeadline.textContent = iWon ? "🎯 Du warst am nächsten dran!" : "📊 Ergebnis";
-    correctAnswerText.textContent = `Tatsächliche Summe: ${round._actualValue} Jahre${
-      myAnswer ? ` (deine Schätzung: ${myAnswer.guessValue})` : ""
-    }`;
-  } else {
-    const myAnswer = round[playerId];
-    const wasCorrect = myAnswer && myAnswer.answerIndex === current.correct;
-    revealHeadline.textContent = wasCorrect ? "✅ Richtig!" : "❌ Leider falsch";
-    correctAnswerText.textContent = `Richtige Antwort: ${current.answers[current.correct]}`;
-  }
 }
 
 if (playerId) {
