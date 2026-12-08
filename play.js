@@ -220,17 +220,29 @@ async function submitGuess(value) {
   renderQuestion();
 }
 
-gameRef.child("players").on("value", (snap) => {
-  players = snap.val() || {};
-  playerCountEl.textContent = Object.keys(players).length;
-  playerListEl.innerHTML = "";
-  Object.values(players).forEach((p) => {
-    const li = document.createElement("li");
-    li.innerHTML = `<span>${p.name}</span>`;
-    playerListEl.appendChild(li);
-  });
-  renderScoreboard(scoreboardEl);
-  renderScoreboard(finalScoreboardEl);
+gameRef.on("value", (snap) => {
+  const game = snap.val() || {};
+  players = game.players || {};
+  allAnswers = game.answers || {};
+  questionOrder = game.questionOrder || [];
+  const newState = game.state || "lobby";
+  const newIndex = game.currentQuestionIndex || 0;
+  const newStartedAt = game.questionStartedAt || null;
+
+  const isNewQuestion =
+    newState === "question" && (newState !== lastKnownState || newIndex !== currentQuestionIndex || newStartedAt !== questionStartedAt);
+
+  lastKnownState = newState;
+  currentQuestionIndex = newIndex;
+  questionStartedAt = newStartedAt;
+
+  // Antwort-Status immer direkt aus den Firebase-Daten ableiten, keine Race Conditions mehr.
+  hasAnsweredCurrent = !!((allAnswers[currentQuestionIndex] || {})[playerId]);
+
+  if (isNewQuestion) {
+    timeExpired = false;
+    startTimerBar(questionStartedAt);
+  }
 
   // Falls der Raum zurückgesetzt wurde, erneut beitreten lassen.
   if (playerId && !players[playerId]) {
@@ -238,47 +250,20 @@ gameRef.child("players").on("value", (snap) => {
     localStorage.removeItem("xmasQuizPlayerId");
     localStorage.removeItem("xmasQuizPlayerName");
   }
-  showSection(lastKnownState);
-});
 
-gameRef.child("answers").on("value", (snap) => {
-  allAnswers = snap.val() || {};
-  renderScoreboard(scoreboardEl);
-  renderScoreboard(finalScoreboardEl);
-});
-
-gameRef.child("state").on("value", (snap) => {
-  lastKnownState = snap.val() || "lobby";
-  if (lastKnownState === "question") {
-    hasAnsweredCurrent = false;
-    timeExpired = false;
-  }
-  showSection(lastKnownState);
-  if (lastKnownState === "question") {
-    renderQuestion();
-    startTimerBar(questionStartedAt);
-  }
-  if (lastKnownState === "reveal") renderReveal();
-  renderScoreboard(scoreboardEl);
-  renderScoreboard(finalScoreboardEl);
-});
-
-gameRef.child("currentQuestionIndex").on("value", (snap) => {
-  currentQuestionIndex = snap.val() || 0;
-  gameRef.child(`answers/${currentQuestionIndex}/${playerId}`).once("value").then((answerSnap) => {
-    hasAnsweredCurrent = answerSnap.exists();
-    if (lastKnownState === "question") renderQuestion();
+  playerCountEl.textContent = Object.keys(players).length;
+  playerListEl.innerHTML = "";
+  Object.values(players).forEach((p) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${p.name}</span>`;
+    playerListEl.appendChild(li);
   });
-});
 
-gameRef.child("questionOrder").on("value", (snap) => {
-  questionOrder = snap.val() || [];
+  renderScoreboard(scoreboardEl);
+  renderScoreboard(finalScoreboardEl);
+  showSection(lastKnownState);
   if (lastKnownState === "question") renderQuestion();
-});
-
-gameRef.child("questionStartedAt").on("value", (snap) => {
-  questionStartedAt = snap.val();
-  if (lastKnownState === "question") startTimerBar(questionStartedAt);
+  if (lastKnownState === "reveal") renderReveal();
 });
 
 async function renderReveal() {

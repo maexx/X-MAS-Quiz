@@ -154,8 +154,22 @@ function renderGuessHelper(current) {
   recomputeSum();
 }
 
-gameRef.child("players").on("value", (snap) => {
-  players = snap.val() || {};
+gameRef.on("value", (snap) => {
+  const game = snap.val() || {};
+  players = game.players || {};
+  allAnswers = game.answers || {};
+  questionOrder = game.questionOrder || [];
+  const newState = game.state || "lobby";
+  const newIndex = game.currentQuestionIndex || 0;
+  const newStartedAt = game.questionStartedAt || null;
+
+  const isNewQuestion =
+    newState === "question" && (newState !== currentState || newIndex !== currentQuestionIndex || newStartedAt !== questionStartedAt);
+
+  currentState = newState;
+  currentQuestionIndex = newIndex;
+  questionStartedAt = newStartedAt;
+
   const names = Object.values(players);
   playerCountEl.textContent = names.length;
   playerListEl.innerHTML = "";
@@ -165,26 +179,17 @@ gameRef.child("players").on("value", (snap) => {
     playerListEl.appendChild(li);
   });
   startBtn.disabled = names.length === 0;
+
+  updateQuestionDisplay();
+
+  const answeredForCurrent = allAnswers[currentQuestionIndex] || {};
+  const answeredCount = Object.keys(answeredForCurrent).filter((k) => !k.startsWith("_")).length;
+  answeredCountEl.textContent = `${answeredCount} von ${names.length} haben geantwortet`;
+
   renderScoreboard(scoreboardEl);
   renderScoreboard(finalScoreboardEl);
-});
-
-gameRef.child("state").on("value", (snap) => {
-  currentState = snap.val() || "lobby";
   showSection(currentState);
-  renderScoreboard(scoreboardEl);
-  renderScoreboard(finalScoreboardEl);
-  if (currentState === "question") startTimerBar(questionStartedAt);
-});
-
-gameRef.child("currentQuestionIndex").on("value", (snap) => {
-  currentQuestionIndex = snap.val() || 0;
-  updateQuestionDisplay();
-});
-
-gameRef.child("questionOrder").on("value", (snap) => {
-  questionOrder = snap.val() || [];
-  updateQuestionDisplay();
+  if (isNewQuestion) startTimerBar(questionStartedAt);
 });
 
 function updateQuestionDisplay() {
@@ -195,21 +200,6 @@ function updateQuestionDisplay() {
   questionText.textContent = current.question;
   renderGuessHelper(current);
 }
-
-gameRef.child("questionStartedAt").on("value", (snap) => {
-  questionStartedAt = snap.val();
-  if (currentState === "question") startTimerBar(questionStartedAt);
-});
-
-gameRef.child("answers").on("value", (snap) => {
-  allAnswers = snap.val() || {};
-  const answeredForCurrent = allAnswers[currentQuestionIndex] || {};
-  const answeredCount = Object.keys(answeredForCurrent).filter((k) => !k.startsWith("_")).length;
-  const playerCount = Object.keys(players).length;
-  answeredCountEl.textContent = `${answeredCount} von ${playerCount} haben geantwortet`;
-  renderScoreboard(scoreboardEl);
-  renderScoreboard(finalScoreboardEl);
-});
 
 startBtn.addEventListener("click", () => {
   gameRef.update({
