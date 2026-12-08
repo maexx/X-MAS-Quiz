@@ -11,6 +11,9 @@ const joinBtn = document.getElementById("join-btn");
 const playerNameDisplay = document.getElementById("player-name-display");
 const playerCountEl = document.getElementById("player-count");
 const playerListEl = document.getElementById("player-list");
+const switchPlayerEl = document.getElementById("switch-player");
+const currentPlayerNameEl = document.getElementById("current-player-name");
+const switchPlayerBtn = document.getElementById("switch-player-btn");
 
 const questionCounter = document.getElementById("question-counter");
 const questionEmoji = document.getElementById("question-emoji");
@@ -71,6 +74,8 @@ function startTimerBar(startedAt) {
 function showSection(state) {
   const joined = !!playerId;
   joinSection.classList.toggle("hidden", joined);
+  switchPlayerEl.classList.toggle("hidden", !joined);
+  if (joined) currentPlayerNameEl.textContent = playerName || "";
   waitingSection.classList.toggle("hidden", !joined || state !== "lobby");
   questionSection.classList.toggle("hidden", !joined || state !== "question");
   revealSection.classList.toggle("hidden", !joined || state !== "reveal");
@@ -114,6 +119,17 @@ async function joinGame() {
 joinBtn.addEventListener("click", joinGame);
 nameInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") joinGame();
+});
+
+switchPlayerBtn.addEventListener("click", () => {
+  if (!confirm("Als andere Person beitreten? Deine aktuelle Punktzahl geht dabei verloren.")) return;
+  if (playerId) gameRef.child(`players/${playerId}`).remove();
+  localStorage.removeItem("xmasQuizPlayerId");
+  localStorage.removeItem("xmasQuizPlayerName");
+  playerId = null;
+  playerName = null;
+  nameInput.value = "";
+  showSection(lastKnownState);
 });
 
 function renderQuestion() {

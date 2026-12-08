@@ -18,6 +18,11 @@
       <p class="subtitle">Mitspielen</p>
     </header>
 
+    <p id="switch-player" class="hidden switch-player">
+      Nicht <strong id="current-player-name"></strong>?
+      <button id="switch-player-btn" class="link-btn">Als andere Person beitreten</button>
+    </p>
+
     <section id="join-section">
       <label for="name-input">Dein Name:</label>
       <input id="name-input" type="text" maxlength="20" placeholder="z. B. Max" />
@@ -26,7 +31,7 @@
 
     <section id="waiting-section" class="hidden">
       <p>Hallo <strong id="player-name-display"></strong>! 🎄</p>
-      <p>Warte, bis der Host das Spiel startet …</p>
+      <p>Warte, bis der Weihnachtswichtel das Spiel startet …</p>
       <h3>Mitspieler (<span id="player-count">0</span>)</h3>
       <ul id="player-list" class="player-list"></ul>
     </section>
