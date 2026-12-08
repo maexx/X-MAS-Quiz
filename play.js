@@ -33,24 +33,33 @@ let hasAnsweredCurrent = false;
 let timeExpired = false;
 let lastKnownState = "lobby";
 let questionStartedAt = null;
-let answerLockTimeoutId = null;
+let timerIntervalId = null;
 const ANSWER_TIME_MS = 10000;
 
 function startTimerBar(startedAt) {
-  if (!startedAt) return;
-  const elapsed = Date.now() - startedAt;
-  const remaining = Math.max(0, ANSWER_TIME_MS - elapsed);
-  timerBarEl.style.transition = "none";
-  timerBarEl.style.width = "100%";
-  void timerBarEl.offsetWidth; // Reflow erzwingen, damit die Transition sauber startet
-  timerBarEl.style.transition = `width ${remaining}ms linear`;
-  timerBarEl.style.width = "0%";
+  if (timerIntervalId) {
+    clearInterval(timerIntervalId);
+    timerIntervalId = null;
+  }
+  if (!startedAt) {
+    timerBarEl.style.width = "100%";
+    return;
+  }
 
-  if (answerLockTimeoutId) clearTimeout(answerLockTimeoutId);
-  answerLockTimeoutId = setTimeout(() => {
-    timeExpired = true;
-    if (lastKnownState === "question") renderQuestion();
-  }, remaining);
+  function update() {
+    const elapsed = Date.now() - startedAt;
+    const ratio = Math.max(0, Math.min(1, 1 - elapsed / ANSWER_TIME_MS));
+    timerBarEl.style.width = `${ratio * 100}%`;
+    if (ratio <= 0) {
+      clearInterval(timerIntervalId);
+      timerIntervalId = null;
+      timeExpired = true;
+      if (lastKnownState === "question") renderQuestion();
+    }
+  }
+
+  update();
+  timerIntervalId = setInterval(update, 100);
 }
 
 function showSection(state) {
@@ -245,9 +254,24 @@ async function renderReveal() {
   const iWon = winners.includes(playerId);
 
   if (current.type === "vote") {
+    const myAnswer = round[playerId];
+    const myVoteName = myAnswer && players[myAnswer.votedForPlayerId] ? players[myAnswer.votedForPlayerId].name : "niemanden";
     const winnerNames = winners.map((id) => (players[id] ? players[id].name : "?")).join(", ");
     revealHeadline.textContent = iWon ? "🏆 Du hast die meisten Stimmen bekommen!" : "📊 Ergebnis";
-    correctAnswerText.textContent = winnerNames ? `Die meisten Stimmen bekommt: ${winnerNames}` : "Niemand hat abgestimmt.";
+    correctAnswerText.textContent = `Du hast für ${myVoteName} gestimmt. ${
+      winnerNames ? `Die meisten Stimmen bekommt: ${winnerNames}` : "Niemand hat abgestimmt."
+    }`;
+  } else if (current.type === "guess") {
+    const myAnswer = round[playerId];
+    revealHeadline.textContent = iWon ? "🎯 Du warst am nächsten dran!" : "📊 Ergebnis";
+    correctAnswerText.textContent = `Deine Schätzung: ${myAnswer ? myAnswer.guessValue : "-"} Jahre — Tatsächliche Summe: ${round._actualValue} Jahre`;
+  } else {
+    const myAnswer = round[playerId];
+    const myAnswerText = myAnswer ? current.answers[myAnswer.answerIndex] : "keine Antwort abgegeben";
+    const wasCorrect = myAnswer && myAnswer.answerIndex === current.correct;
+    revealHeadline.textContent = wasCorrect ? "✅ Richtig!" : "❌ Leider falsch";
+    correctAnswerText.textContent = `Deine Antwort: ${myAnswerText} — Richtige Antwort: ${current.answers[current.correct]}`;
+  }
   } else if (current.type === "guess") {
     const myAnswer = round[playerId];
     revealHeadline.textContent = iWon ? "🎯 Du warst am nächsten dran!" : "📊 Ergebnis";

@@ -31,17 +31,33 @@ let currentState = "lobby";
 let currentQuestionIndex = 0;
 let currentGuessActualValue = 0;
 let questionStartedAt = null;
+let timerIntervalId = null;
+let revealInProgress = false;
 const ANSWER_TIME_MS = 10000;
 
 function startTimerBar(startedAt) {
-  if (!startedAt) return;
-  const elapsed = Date.now() - startedAt;
-  const remaining = Math.max(0, ANSWER_TIME_MS - elapsed);
-  timerBarEl.style.transition = "none";
-  timerBarEl.style.width = "100%";
-  void timerBarEl.offsetWidth; // Reflow erzwingen, damit die Transition sauber startet
-  timerBarEl.style.transition = `width ${remaining}ms linear`;
-  timerBarEl.style.width = "0%";
+  if (timerIntervalId) {
+    clearInterval(timerIntervalId);
+    timerIntervalId = null;
+  }
+  if (!startedAt) {
+    timerBarEl.style.width = "100%";
+    return;
+  }
+
+  function update() {
+    const elapsed = Date.now() - startedAt;
+    const ratio = Math.max(0, Math.min(1, 1 - elapsed / ANSWER_TIME_MS));
+    timerBarEl.style.width = `${ratio * 100}%`;
+    if (ratio <= 0) {
+      clearInterval(timerIntervalId);
+      timerIntervalId = null;
+      if (currentState === "question") revealAnswer();
+    }
+  }
+
+  update();
+  timerIntervalId = setInterval(update, 100);
 }
 
 // QR-Code zum Beitreten generieren
@@ -175,7 +191,15 @@ startBtn.addEventListener("click", () => {
   gameRef.update({ state: "question", currentQuestionIndex: 0, questionStartedAt: firebase.database.ServerValue.TIMESTAMP });
 });
 
-revealBtn.addEventListener("click", async () => {
+revealBtn.addEventListener("click", revealAnswer);
+
+async function revealAnswer() {
+  if (revealInProgress || currentState !== "question") return;
+  revealInProgress = true;
+  if (timerIntervalId) {
+    clearInterval(timerIntervalId);
+    timerIntervalId = null;
+  }
   const current = QUESTIONS[currentQuestionIndex];
   const answersSnap = await gameRef.child(`answers/${currentQuestionIndex}`).once("value");
   const answers = answersSnap.val() || {};
@@ -224,7 +248,8 @@ revealBtn.addEventListener("click", async () => {
   await gameRef.update(updates);
 
   correctAnswerText.textContent = revealText;
-});
+  revealInProgress = false;
+}
 
 nextBtn.addEventListener("click", () => {
   const nextIndex = currentQuestionIndex + 1;
