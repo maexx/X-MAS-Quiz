@@ -29,7 +29,7 @@ let currentQuestionIndex = 0;
 // QR-Code zum Beitreten generieren
 const joinUrl = new URL("play.html", window.location.href).toString();
 joinUrlEl.textContent = joinUrl;
-QRCode.toCanvas(document.getElementById("qr-canvas"), joinUrl, { width: 220 });
+new QRCode(document.getElementById("qr-code"), { text: joinUrl, width: 220, height: 220 });
 
 function showSection(state) {
   lobbySection.classList.toggle("hidden", state !== "lobby");
