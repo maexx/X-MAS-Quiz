@@ -9,7 +9,7 @@ body {
   align-items: center;
   justify-content: center;
   font-family: "Segoe UI", Arial, sans-serif;
-  background: linear-gradient(180deg, #0b3d2e 0%, #0f5132 50%, #0b3d2e 100%);
+  background: linear-gradient(180deg, #050b1a 0%, #0b3d2e 55%, #072016 100%);
   color: #fff;
   overflow-x: hidden;
   position: relative;
@@ -303,4 +303,60 @@ h1 {
   to {
     background-position: 0 200px;
   }
+}
+
+.stars {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: radial-gradient(1.5px 1.5px at 10% 15%, #fff, transparent),
+    radial-gradient(1px 1px at 30% 8%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 50% 20%, #fff, transparent),
+    radial-gradient(1px 1px at 70% 5%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 85% 25%, #fff, transparent),
+    radial-gradient(1px 1px at 15% 35%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 65% 30%, #fff, transparent),
+    radial-gradient(1px 1px at 92% 12%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 40% 40%, #fff, transparent),
+    radial-gradient(1px 1px at 5% 5%, #fff, transparent);
+  background-repeat: repeat;
+  background-size: 300px 300px;
+  animation: twinkle 4s ease-in-out infinite alternate;
+}
+
+@keyframes twinkle {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+.moon {
+  position: fixed;
+  top: 6%;
+  right: 10%;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fffef0, #fdf6b2 60%, #e8d98a 100%);
+  box-shadow: 0 0 40px 12px rgba(253, 246, 178, 0.35);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bg-trees {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 140px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.9;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='140'%3E%3Cpolygon points='60,8 22,66 98,66' fill='%2305170d'/%3E%3Cpolygon points='60,36 16,96 104,96' fill='%2305170d'/%3E%3Crect x='53' y='96' width='14' height='18' fill='%2305170d'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 120px 140px;
 }
