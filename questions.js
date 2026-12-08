@@ -1,6 +1,12 @@
 // Shared question pool used by the solo quiz and the multiplayer mode.
 const QUESTIONS = [
   {
+    question: "Wenn Jule 2004 geboren wäre, wie viele Buchstaben hätte ihr Vorname dann gehabt?",
+    answers: ["5", "6", "7", "8"],
+    correct: 3,
+    emoji: "🤔",
+  },
+  {
     question: "Wie hoch liegt der Check-In vom Camping San Martino?",
     answers: ["180 HM", "235 HM", "285 HM", "410 HM"],
     correct: 2,
