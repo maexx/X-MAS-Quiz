@@ -78,6 +78,20 @@ h1 {
   margin: 0.25rem 0;
 }
 
+.timer-bar-wrap {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  height: 8px;
+  overflow: hidden;
+  margin-bottom: 1rem;
+}
+
+.timer-bar {
+  height: 100%;
+  width: 100%;
+  background: #ffd60a;
+}
+
 .bars {
   display: inline-flex;
   gap: 3px;
@@ -262,7 +276,8 @@ h1 {
   font-weight: bold;
 }
 
-#name-input {
+#name-input,
+.text-input {
   width: 100%;
   padding: 0.7rem 0.9rem;
   border-radius: 8px;
@@ -277,6 +292,25 @@ h1 {
   display: block;
   margin-bottom: 0.4rem;
   opacity: 0.85;
+}
+
+.checkbox-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.95rem;
+}
+
+.guess-sum {
+  font-weight: bold;
+  color: #ffd60a;
 }
 
 .snow {

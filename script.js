@@ -1,4 +1,5 @@
-const questions = QUESTIONS;
+// Im Solo-Modus nur klassische Multiple-Choice-Fragen verwenden.
+const questions = QUESTIONS.filter((q) => !q.type || q.type === "mc");
 
 let currentIndex = 0;
 let score = 0;

@@ -15,6 +15,7 @@ const playerListEl = document.getElementById("player-list");
 const questionCounter = document.getElementById("question-counter");
 const questionEmoji = document.getElementById("question-emoji");
 const questionText = document.getElementById("question-text");
+const timerBarEl = document.getElementById("timer-bar");
 const answersEl = document.getElementById("answers");
 const answeredHint = document.getElementById("answered-hint");
 
@@ -29,7 +30,28 @@ let players = {};
 let allAnswers = {};
 let currentQuestionIndex = 0;
 let hasAnsweredCurrent = false;
+let timeExpired = false;
 let lastKnownState = "lobby";
+let questionStartedAt = null;
+let answerLockTimeoutId = null;
+const ANSWER_TIME_MS = 10000;
+
+function startTimerBar(startedAt) {
+  if (!startedAt) return;
+  const elapsed = Date.now() - startedAt;
+  const remaining = Math.max(0, ANSWER_TIME_MS - elapsed);
+  timerBarEl.style.transition = "none";
+  timerBarEl.style.width = "100%";
+  void timerBarEl.offsetWidth; // Reflow erzwingen, damit die Transition sauber startet
+  timerBarEl.style.transition = `width ${remaining}ms linear`;
+  timerBarEl.style.width = "0%";
+
+  if (answerLockTimeoutId) clearTimeout(answerLockTimeoutId);
+  answerLockTimeoutId = setTimeout(() => {
+    timeExpired = true;
+    if (lastKnownState === "question") renderQuestion();
+  }, remaining);
+}
 
 function showSection(state) {
   const joined = !!playerId;
@@ -48,8 +70,9 @@ function renderScoreboard(targetEl) {
   sorted.forEach(([playerId, player]) => {
     let barsHtml = "";
     for (let i = 0; i <= maxRevealedIndex; i++) {
-      const answer = allAnswers[i] && allAnswers[i][playerId];
-      const correct = answer && answer.answerIndex === QUESTIONS[i].correct;
+      const winners = (allAnswers[i] && allAnswers[i]._winners) || [];
+      const winnersArr = Array.isArray(winners) ? winners : Object.values(winners);
+      const correct = winnersArr.includes(playerId);
       barsHtml += `<span class="bar ${correct ? "bar-correct" : "bar-wrong"}"></span>`;
     }
     const li = document.createElement("li");
@@ -84,15 +107,44 @@ function renderQuestion() {
   questionText.textContent = current.question;
   answersEl.innerHTML = "";
   answeredHint.classList.toggle("hidden", !hasAnsweredCurrent);
+  const locked = hasAnsweredCurrent || timeExpired;
 
-  current.answers.forEach((answer, index) => {
+  if (current.type === "vote") {
+    Object.entries(players).forEach(([targetId, player]) => {
+      const btn = document.createElement("button");
+      btn.className = "answer-btn";
+      btn.textContent = player.name;
+      btn.disabled = locked;
+      btn.addEventListener("click", () => submitVote(targetId));
+      answersEl.appendChild(btn);
+    });
+  } else if (current.type === "guess") {
+    const input = document.createElement("input");
+    input.type = "number";
+    input.className = "text-input";
+    input.placeholder = "Deine Schätzung";
+    input.disabled = locked;
+    answersEl.appendChild(input);
+
     const btn = document.createElement("button");
     btn.className = "answer-btn";
-    btn.textContent = answer;
-    btn.disabled = hasAnsweredCurrent;
-    btn.addEventListener("click", () => submitAnswer(index));
+    btn.textContent = "Absenden";
+    btn.disabled = locked;
+    btn.addEventListener("click", () => {
+      const value = parseInt(input.value, 10);
+      if (!Number.isNaN(value)) submitGuess(value);
+    });
     answersEl.appendChild(btn);
-  });
+  } else {
+    current.answers.forEach((answer, index) => {
+      const btn = document.createElement("button");
+      btn.className = "answer-btn";
+      btn.textContent = answer;
+      btn.disabled = locked;
+      btn.addEventListener("click", () => submitAnswer(index));
+      answersEl.appendChild(btn);
+    });
+  }
 }
 
 async function submitAnswer(index) {
@@ -100,6 +152,26 @@ async function submitAnswer(index) {
   hasAnsweredCurrent = true;
   await gameRef.child(`answers/${currentQuestionIndex}/${playerId}`).set({
     answerIndex: index,
+    time: Date.now(),
+  });
+  renderQuestion();
+}
+
+async function submitVote(targetPlayerId) {
+  if (hasAnsweredCurrent || !playerId) return;
+  hasAnsweredCurrent = true;
+  await gameRef.child(`answers/${currentQuestionIndex}/${playerId}`).set({
+    votedForPlayerId: targetPlayerId,
+    time: Date.now(),
+  });
+  renderQuestion();
+}
+
+async function submitGuess(value) {
+  if (hasAnsweredCurrent || !playerId) return;
+  hasAnsweredCurrent = true;
+  await gameRef.child(`answers/${currentQuestionIndex}/${playerId}`).set({
+    guessValue: value,
     time: Date.now(),
   });
   renderQuestion();
@@ -136,9 +208,13 @@ gameRef.child("state").on("value", (snap) => {
   lastKnownState = snap.val() || "lobby";
   if (lastKnownState === "question") {
     hasAnsweredCurrent = false;
+    timeExpired = false;
   }
   showSection(lastKnownState);
-  if (lastKnownState === "question") renderQuestion();
+  if (lastKnownState === "question") {
+    renderQuestion();
+    startTimerBar(questionStartedAt);
+  }
   if (lastKnownState === "reveal") renderReveal();
   renderScoreboard(scoreboardEl);
   renderScoreboard(finalScoreboardEl);
@@ -152,14 +228,36 @@ gameRef.child("currentQuestionIndex").on("value", (snap) => {
   });
 });
 
+gameRef.child("questionStartedAt").on("value", (snap) => {
+  questionStartedAt = snap.val();
+  if (lastKnownState === "question") startTimerBar(questionStartedAt);
+});
+
 async function renderReveal() {
   const current = QUESTIONS[currentQuestionIndex];
   if (!current || !playerId) return;
-  const answerSnap = await gameRef.child(`answers/${currentQuestionIndex}/${playerId}`).once("value");
-  const myAnswer = answerSnap.val();
-  const wasCorrect = myAnswer && myAnswer.answerIndex === current.correct;
-  revealHeadline.textContent = wasCorrect ? "✅ Richtig!" : "❌ Leider falsch";
-  correctAnswerText.textContent = `Richtige Antwort: ${current.answers[current.correct]}`;
+  const roundSnap = await gameRef.child(`answers/${currentQuestionIndex}`).once("value");
+  const round = roundSnap.val() || {};
+  const winnersRaw = round._winners || [];
+  const winners = Array.isArray(winnersRaw) ? winnersRaw : Object.values(winnersRaw);
+  const iWon = winners.includes(playerId);
+
+  if (current.type === "vote") {
+    const winnerNames = winners.map((id) => (players[id] ? players[id].name : "?")).join(", ");
+    revealHeadline.textContent = iWon ? "🏆 Du hast die meisten Stimmen bekommen!" : "📊 Ergebnis";
+    correctAnswerText.textContent = winnerNames ? `Die meisten Stimmen bekommt: ${winnerNames}` : "Niemand hat abgestimmt.";
+  } else if (current.type === "guess") {
+    const myAnswer = round[playerId];
+    revealHeadline.textContent = iWon ? "🎯 Du warst am nächsten dran!" : "📊 Ergebnis";
+    correctAnswerText.textContent = `Tatsächliche Summe: ${round._actualValue} Jahre${
+      myAnswer ? ` (deine Schätzung: ${myAnswer.guessValue})` : ""
+    }`;
+  } else {
+    const myAnswer = round[playerId];
+    const wasCorrect = myAnswer && myAnswer.answerIndex === current.correct;
+    revealHeadline.textContent = wasCorrect ? "✅ Richtig!" : "❌ Leider falsch";
+    correctAnswerText.textContent = `Richtige Antwort: ${current.answers[current.correct]}`;
+  }
 }
 
 if (playerId) {

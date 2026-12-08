@@ -13,6 +13,8 @@ const startBtn = document.getElementById("start-btn");
 const questionCounter = document.getElementById("question-counter");
 const questionEmoji = document.getElementById("question-emoji");
 const questionText = document.getElementById("question-text");
+const timerBarEl = document.getElementById("timer-bar");
+const guessHelperEl = document.getElementById("guess-helper");
 const answeredCountEl = document.getElementById("answered-count");
 const revealBtn = document.getElementById("reveal-btn");
 
@@ -27,6 +29,20 @@ let players = {};
 let allAnswers = {};
 let currentState = "lobby";
 let currentQuestionIndex = 0;
+let currentGuessActualValue = 0;
+let questionStartedAt = null;
+const ANSWER_TIME_MS = 10000;
+
+function startTimerBar(startedAt) {
+  if (!startedAt) return;
+  const elapsed = Date.now() - startedAt;
+  const remaining = Math.max(0, ANSWER_TIME_MS - elapsed);
+  timerBarEl.style.transition = "none";
+  timerBarEl.style.width = "100%";
+  void timerBarEl.offsetWidth; // Reflow erzwingen, damit die Transition sauber startet
+  timerBarEl.style.transition = `width ${remaining}ms linear`;
+  timerBarEl.style.width = "0%";
+}
 
 // QR-Code zum Beitreten generieren
 const joinUrl = new URL("play.html", window.location.href).toString();
@@ -48,14 +64,61 @@ function renderScoreboard(targetEl) {
   sorted.forEach(([playerId, player]) => {
     let barsHtml = "";
     for (let i = 0; i <= maxRevealedIndex; i++) {
-      const answer = allAnswers[i] && allAnswers[i][playerId];
-      const correct = answer && answer.answerIndex === QUESTIONS[i].correct;
+      const winners = (allAnswers[i] && allAnswers[i]._winners) || [];
+      const winnersArr = Array.isArray(winners) ? winners : Object.values(winners);
+      const correct = winnersArr.includes(playerId);
       barsHtml += `<span class="bar ${correct ? "bar-correct" : "bar-wrong"}"></span>`;
     }
     const li = document.createElement("li");
     li.innerHTML = `<span>${player.name}</span><span class="bars">${barsHtml}</span><span class="badge">${player.score || 0}</span>`;
     targetEl.appendChild(li);
   });
+}
+
+function renderGuessHelper(current) {
+  if (!current || current.type !== "guess" || !current.knownAges) {
+    guessHelperEl.classList.add("hidden");
+    guessHelperEl.innerHTML = "";
+    return;
+  }
+  guessHelperEl.classList.remove("hidden");
+  guessHelperEl.innerHTML = "";
+
+  const hint = document.createElement("p");
+  hint.textContent = "Wer ist heute dabei?";
+  guessHelperEl.appendChild(hint);
+
+  const list = document.createElement("div");
+  list.className = "checkbox-list";
+  const sumEl = document.createElement("p");
+  sumEl.className = "guess-sum";
+
+  function recomputeSum() {
+    let sum = 0;
+    Object.entries(current.knownAges).forEach(([name, age]) => {
+      const cb = document.getElementById(`age-cb-${name}`);
+      if (cb && cb.checked) sum += age;
+    });
+    currentGuessActualValue = sum;
+    sumEl.textContent = `Summe: ${sum} Jahre`;
+  }
+
+  Object.entries(current.knownAges).forEach(([name, age]) => {
+    const label = document.createElement("label");
+    label.className = "checkbox-label";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.id = `age-cb-${name}`;
+    cb.checked = true;
+    cb.addEventListener("change", recomputeSum);
+    label.appendChild(cb);
+    label.append(` ${name} (${age})`);
+    list.appendChild(label);
+  });
+
+  guessHelperEl.appendChild(list);
+  guessHelperEl.appendChild(sumEl);
+  recomputeSum();
 }
 
 gameRef.child("players").on("value", (snap) => {
@@ -78,6 +141,7 @@ gameRef.child("state").on("value", (snap) => {
   showSection(currentState);
   renderScoreboard(scoreboardEl);
   renderScoreboard(finalScoreboardEl);
+  if (currentState === "question") startTimerBar(questionStartedAt);
 });
 
 gameRef.child("currentQuestionIndex").on("value", (snap) => {
@@ -87,12 +151,18 @@ gameRef.child("currentQuestionIndex").on("value", (snap) => {
   questionCounter.textContent = `Frage ${currentQuestionIndex + 1} von ${QUESTIONS.length}`;
   questionEmoji.textContent = current.emoji || "";
   questionText.textContent = current.question;
+  renderGuessHelper(current);
+});
+
+gameRef.child("questionStartedAt").on("value", (snap) => {
+  questionStartedAt = snap.val();
+  if (currentState === "question") startTimerBar(questionStartedAt);
 });
 
 gameRef.child("answers").on("value", (snap) => {
   allAnswers = snap.val() || {};
   const answeredForCurrent = allAnswers[currentQuestionIndex] || {};
-  const answeredCount = Object.keys(answeredForCurrent).length;
+  const answeredCount = Object.keys(answeredForCurrent).filter((k) => !k.startsWith("_")).length;
   const playerCount = Object.keys(players).length;
   answeredCountEl.textContent = `${answeredCount} von ${playerCount} haben geantwortet`;
   renderScoreboard(scoreboardEl);
@@ -100,25 +170,58 @@ gameRef.child("answers").on("value", (snap) => {
 });
 
 startBtn.addEventListener("click", () => {
-  gameRef.update({ state: "question", currentQuestionIndex: 0 });
+  gameRef.update({ state: "question", currentQuestionIndex: 0, questionStartedAt: firebase.database.ServerValue.TIMESTAMP });
 });
 
 revealBtn.addEventListener("click", async () => {
   const current = QUESTIONS[currentQuestionIndex];
   const answersSnap = await gameRef.child(`answers/${currentQuestionIndex}`).once("value");
   const answers = answersSnap.val() || {};
-
   const updates = {};
-  Object.entries(answers).forEach(([playerId, answer]) => {
-    if (answer.answerIndex === current.correct) {
-      const prevScore = (players[playerId] && players[playerId].score) || 0;
-      updates[`players/${playerId}/score`] = prevScore + 1;
-    }
+  let winners = [];
+  let revealText = "";
+
+  if (current.type === "vote") {
+    const voteCounts = {};
+    Object.values(answers).forEach((a) => {
+      if (!a || !a.votedForPlayerId) return;
+      voteCounts[a.votedForPlayerId] = (voteCounts[a.votedForPlayerId] || 0) + 1;
+    });
+    const maxVotes = Math.max(0, ...Object.values(voteCounts));
+    winners = Object.entries(voteCounts)
+      .filter(([, count]) => count === maxVotes && maxVotes > 0)
+      .map(([id]) => id);
+    const names = winners.map((id) => (players[id] ? players[id].name : "?")).join(", ");
+    revealText = winners.length ? `Die meisten Stimmen bekommt: ${names} (${maxVotes} Stimmen)` : "Niemand hat abgestimmt.";
+  } else if (current.type === "guess") {
+    const actualValue = currentGuessActualValue;
+    let minDiff = Infinity;
+    Object.entries(answers).forEach(([, a]) => {
+      if (typeof a.guessValue !== "number") return;
+      const diff = Math.abs(a.guessValue - actualValue);
+      if (diff < minDiff) minDiff = diff;
+    });
+    winners = Object.entries(answers)
+      .filter(([, a]) => typeof a.guessValue === "number" && Math.abs(a.guessValue - actualValue) === minDiff)
+      .map(([playerId]) => playerId);
+    revealText = `Die tatsächliche Summe: ${actualValue} Jahre`;
+    updates[`answers/${currentQuestionIndex}/_actualValue`] = actualValue;
+  } else {
+    winners = Object.entries(answers)
+      .filter(([, a]) => a.answerIndex === current.correct)
+      .map(([playerId]) => playerId);
+    revealText = `Richtige Antwort: ${current.answers[current.correct]}`;
+  }
+
+  winners.forEach((playerId) => {
+    const prevScore = (players[playerId] && players[playerId].score) || 0;
+    updates[`players/${playerId}/score`] = prevScore + 1;
   });
+  updates[`answers/${currentQuestionIndex}/_winners`] = winners;
   updates["state"] = "reveal";
   await gameRef.update(updates);
 
-  correctAnswerText.textContent = `Richtige Antwort: ${current.answers[current.correct]}`;
+  correctAnswerText.textContent = revealText;
 });
 
 nextBtn.addEventListener("click", () => {
@@ -126,7 +229,7 @@ nextBtn.addEventListener("click", () => {
   if (nextIndex >= QUESTIONS.length) {
     gameRef.update({ state: "finished" });
   } else {
-    gameRef.update({ state: "question", currentQuestionIndex: nextIndex });
+    gameRef.update({ state: "question", currentQuestionIndex: nextIndex, questionStartedAt: firebase.database.ServerValue.TIMESTAMP });
   }
 });
 
