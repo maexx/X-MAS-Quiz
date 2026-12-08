@@ -4,6 +4,7 @@ let currentIndex = 0;
 let score = 0;
 
 const questionCounter = document.getElementById("question-counter");
+const questionEmoji = document.getElementById("question-emoji");
 const questionText = document.getElementById("question-text");
 const answersEl = document.getElementById("answers");
 const progressBar = document.getElementById("progress-bar");
@@ -15,6 +16,7 @@ const restartBtn = document.getElementById("restart-btn");
 function loadQuestion() {
   const current = questions[currentIndex];
   questionCounter.textContent = `Frage ${currentIndex + 1} von ${questions.length}`;
+  questionEmoji.textContent = current.emoji || "";
   questionText.textContent = current.question;
   progressBar.style.width = `${(currentIndex / questions.length) * 100}%`;
 

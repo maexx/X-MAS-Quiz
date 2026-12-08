@@ -13,6 +13,7 @@ const playerCountEl = document.getElementById("player-count");
 const playerListEl = document.getElementById("player-list");
 
 const questionCounter = document.getElementById("question-counter");
+const questionEmoji = document.getElementById("question-emoji");
 const questionText = document.getElementById("question-text");
 const answersEl = document.getElementById("answers");
 const answeredHint = document.getElementById("answered-hint");
@@ -25,8 +26,10 @@ const finalScoreboardEl = document.getElementById("final-scoreboard");
 let playerId = localStorage.getItem("xmasQuizPlayerId");
 let playerName = localStorage.getItem("xmasQuizPlayerName");
 let players = {};
+let allAnswers = {};
 let currentQuestionIndex = 0;
 let hasAnsweredCurrent = false;
+let lastKnownState = "lobby";
 
 function showSection(state) {
   const joined = !!playerId;
@@ -38,11 +41,19 @@ function showSection(state) {
 }
 
 function renderScoreboard(targetEl) {
-  const sorted = Object.values(players).sort((a, b) => (b.score || 0) - (a.score || 0));
+  // Nur bereits ausgewertete Fragen fließen in die Balkenanzeige ein.
+  const maxRevealedIndex = lastKnownState === "question" ? currentQuestionIndex - 1 : currentQuestionIndex;
+  const sorted = Object.entries(players).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
   targetEl.innerHTML = "";
-  sorted.forEach((player) => {
+  sorted.forEach(([playerId, player]) => {
+    let barsHtml = "";
+    for (let i = 0; i <= maxRevealedIndex; i++) {
+      const answer = allAnswers[i] && allAnswers[i][playerId];
+      const correct = answer && answer.answerIndex === QUESTIONS[i].correct;
+      barsHtml += `<span class="bar ${correct ? "bar-correct" : "bar-wrong"}"></span>`;
+    }
     const li = document.createElement("li");
-    li.innerHTML = `<span>${player.name}</span><span class="badge">${player.score || 0}</span>`;
+    li.innerHTML = `<span>${player.name}</span><span class="bars">${barsHtml}</span><span class="badge">${player.score || 0}</span>`;
     targetEl.appendChild(li);
   });
 }
@@ -69,6 +80,7 @@ function renderQuestion() {
   const current = QUESTIONS[currentQuestionIndex];
   if (!current) return;
   questionCounter.textContent = `Frage ${currentQuestionIndex + 1} von ${QUESTIONS.length}`;
+  questionEmoji.textContent = current.emoji || "";
   questionText.textContent = current.question;
   answersEl.innerHTML = "";
   answeredHint.classList.toggle("hidden", !hasAnsweredCurrent);
@@ -93,8 +105,6 @@ async function submitAnswer(index) {
   renderQuestion();
 }
 
-let lastKnownState = "lobby";
-
 gameRef.child("players").on("value", (snap) => {
   players = snap.val() || {};
   playerCountEl.textContent = Object.keys(players).length;
@@ -116,6 +126,12 @@ gameRef.child("players").on("value", (snap) => {
   showSection(lastKnownState);
 });
 
+gameRef.child("answers").on("value", (snap) => {
+  allAnswers = snap.val() || {};
+  renderScoreboard(scoreboardEl);
+  renderScoreboard(finalScoreboardEl);
+});
+
 gameRef.child("state").on("value", (snap) => {
   lastKnownState = snap.val() || "lobby";
   if (lastKnownState === "question") {
@@ -124,6 +140,8 @@ gameRef.child("state").on("value", (snap) => {
   showSection(lastKnownState);
   if (lastKnownState === "question") renderQuestion();
   if (lastKnownState === "reveal") renderReveal();
+  renderScoreboard(scoreboardEl);
+  renderScoreboard(finalScoreboardEl);
 });
 
 gameRef.child("currentQuestionIndex").on("value", (snap) => {
