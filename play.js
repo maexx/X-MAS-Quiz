@@ -8,6 +8,7 @@ const finishedSection = document.getElementById("finished-section");
 
 const nameInput = document.getElementById("name-input");
 const joinBtn = document.getElementById("join-btn");
+const joinErrorEl = document.getElementById("join-error");
 const playerNameDisplay = document.getElementById("player-name-display");
 const playerCountEl = document.getElementById("player-count");
 const playerListEl = document.getElementById("player-list");
@@ -106,14 +107,23 @@ function renderScoreboard(targetEl) {
 async function joinGame() {
   const name = nameInput.value.trim();
   if (!name) return;
-  const newPlayerRef = gameRef.child("players").push();
-  await newPlayerRef.set({ name, score: 0 });
-  playerId = newPlayerRef.key;
-  playerName = name;
-  localStorage.setItem("xmasQuizPlayerId", playerId);
-  localStorage.setItem("xmasQuizPlayerName", playerName);
-  playerNameDisplay.textContent = playerName;
-  showSection(lastKnownState);
+  joinErrorEl.classList.add("hidden");
+  joinBtn.disabled = true;
+  try {
+    const newPlayerRef = gameRef.child("players").push();
+    await newPlayerRef.set({ name, score: 0 });
+    playerId = newPlayerRef.key;
+    playerName = name;
+    localStorage.setItem("xmasQuizPlayerId", playerId);
+    localStorage.setItem("xmasQuizPlayerName", playerName);
+    playerNameDisplay.textContent = playerName;
+    showSection(lastKnownState);
+  } catch (err) {
+    joinErrorEl.textContent = `Beitreten fehlgeschlagen: ${err.message}`;
+    joinErrorEl.classList.remove("hidden");
+  } finally {
+    joinBtn.disabled = false;
+  }
 }
 
 joinBtn.addEventListener("click", joinGame);
