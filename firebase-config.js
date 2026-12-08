@@ -2,13 +2,13 @@
 // 2. Lege eine "Realtime Database" an (im Testmodus)
 // 3. Projekteinstellungen -> "Meine Apps" -> Web-App hinzufügen -> Konfiguration hierher kopieren
 const firebaseConfig = {
-  apiKey: "DEIN_API_KEY",
-  authDomain: "DEIN_PROJEKT.firebaseapp.com",
-  databaseURL: "https://DEIN_PROJEKT-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "DEIN_PROJEKT",
-  storageBucket: "DEIN_PROJEKT.appspot.com",
-  messagingSenderId: "...",
-  appId: "...",
+  apiKey: "AIzaSyDi-Ie5Pcng_b6wMOlXepbSN3O8giuU3uI",
+  authDomain: "xmas-quiz-603c4.firebaseapp.com",
+  databaseURL: "https://xmas-quiz-603c4-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "xmas-quiz-603c4",
+  storageBucket: "xmas-quiz-603c4.firebasestorage.app",
+  messagingSenderId: "461099027560",
+  appId: "1:461099027560:web:b71632ccad62f59b3cbfdd",
 };
 
 firebase.initializeApp(firebaseConfig);
