@@ -25,6 +25,7 @@ const answeredHint = document.getElementById("answered-hint");
 
 const revealHeadline = document.getElementById("reveal-headline");
 const correctAnswerText = document.getElementById("correct-answer-text");
+const explanationEl = document.getElementById("explanation");
 const scoreboardEl = document.getElementById("scoreboard");
 const finalScoreboardEl = document.getElementById("final-scoreboard");
 
@@ -74,6 +75,8 @@ function startTimerBar(startedAt) {
 
 function showSection(state) {
   const joined = !!playerId;
+  document.body.classList.toggle("page-finished", joined && state === "finished");
+  setQuestionBackground(joined && (state === "question" || state === "reveal") ? getCurrentQuestion() : null);
   joinSection.classList.toggle("hidden", joined);
   switchPlayerEl.classList.toggle("hidden", !joined);
   if (joined) currentPlayerNameEl.textContent = playerName || "";
@@ -269,6 +272,8 @@ gameRef.on("value", (snap) => {
 async function renderReveal() {
   const current = getCurrentQuestion();
   if (!current || !playerId) return;
+  explanationEl.textContent = current.explanation || "";
+  explanationEl.classList.toggle("hidden", !current.explanation);
   const roundSnap = await gameRef.child(`answers/${currentQuestionIndex}`).once("value");
   const round = roundSnap.val() || {};
   const winnersRaw = round._winners || [];

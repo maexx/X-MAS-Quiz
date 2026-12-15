@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>🎄 X-MAS Quiz - Weihnachtswichtel</title>
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
-<body>
+<body class="page-host">
   <div class="stars"></div>
   <div class="moon"></div>
   <div class="bg-trees"></div>
@@ -45,6 +45,10 @@
     <section id="reveal-section" class="hidden">
       <h2>📊 Zwischenstand</h2>
       <p id="correct-answer-text"></p>
+      <p id="explanation" class="explanation hidden"></p>
+      <h3>Tipps der Mitspieler</h3>
+      <ul id="player-answers" class="player-list"></ul>
+      <h3>Spielstand</h3>
       <ol id="scoreboard" class="player-list"></ol>
       <button id="next-btn">Nächste Frage</button>
     </section>
@@ -64,8 +68,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script src="firebase-config.js?v=4"></script>
-  <script src="questions.js?v=4"></script>
-  <script src="host.js?v=4"></script>
+  <script src="questions.js?v=8"></script>
+  <script src="host.js?v=7"></script>
   <script src="music.js?v=4"></script>
 </body>
 </html>

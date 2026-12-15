@@ -19,6 +19,8 @@ const answeredCountEl = document.getElementById("answered-count");
 const revealBtn = document.getElementById("reveal-btn");
 
 const correctAnswerText = document.getElementById("correct-answer-text");
+const explanationEl = document.getElementById("explanation");
+const playerAnswersEl = document.getElementById("player-answers");
 const scoreboardEl = document.getElementById("scoreboard");
 const nextBtn = document.getElementById("next-btn");
 
@@ -29,7 +31,10 @@ let players = {};
 let allAnswers = {};
 let currentState = "lobby";
 let currentQuestionIndex = 0;
-let currentGuessActualValue = 0;
+let currentGuessActualValue = null;
+let guessQuestionKey = null;
+let guessPlayersKey = null;
+let guessAges = new Map();
 let questionStartedAt = null;
 let questionOrder = [];
 let timerIntervalId = null;
@@ -71,8 +76,8 @@ function startTimerBar(startedAt) {
     }
   }
 
-  update();
   timerIntervalId = setInterval(update, 100);
+  update();
 }
 
 // QR-Code zum Beitreten generieren
@@ -109,48 +114,77 @@ function renderScoreboard(targetEl) {
 }
 
 function renderGuessHelper(current) {
-  if (!current || current.type !== "guess" || !current.knownAges) {
+  if (!current || current.type !== "guess" || currentState !== "question") {
     guessHelperEl.classList.add("hidden");
     guessHelperEl.innerHTML = "";
+    guessQuestionKey = null;
+    guessPlayersKey = null;
+    revealBtn.disabled = false;
     return;
   }
-  guessHelperEl.classList.remove("hidden");
-  guessHelperEl.innerHTML = "";
 
-  const hint = document.createElement("p");
-  hint.textContent = "Wer ist heute dabei?";
-  guessHelperEl.appendChild(hint);
+  const questionKey = `${currentQuestionIndex}:${questionStartedAt}`;
+  if (guessQuestionKey !== questionKey) {
+    guessQuestionKey = questionKey;
+    guessPlayersKey = null;
+    guessAges = new Map();
+  }
+  const playerEntries = Object.entries(players);
+  const playersKey = JSON.stringify(playerEntries.map(([id, player]) => [id, player.name]));
+  if (guessPlayersKey === playersKey) return;
+  guessPlayersKey = playersKey;
 
-  const list = document.createElement("div");
-  list.className = "checkbox-list";
-  const sumEl = document.createElement("p");
-  sumEl.className = "guess-sum";
-
-  function recomputeSum() {
-    let sum = 0;
-    Object.entries(current.knownAges).forEach(([name, age]) => {
-      const cb = document.getElementById(`age-cb-${name}`);
-      if (cb && cb.checked) sum += age;
-    });
-    currentGuessActualValue = sum;
-    sumEl.textContent = `Summe: ${sum} Jahre`;
+  const playerIds = new Set(playerEntries.map(([id]) => id));
+  for (const id of guessAges.keys()) {
+    if (!playerIds.has(id)) guessAges.delete(id);
   }
 
-  Object.entries(current.knownAges).forEach(([name, age]) => {
-    const label = document.createElement("label");
-    label.className = "checkbox-label";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.id = `age-cb-${name}`;
-    cb.checked = true;
-    cb.addEventListener("change", recomputeSum);
-    label.appendChild(cb);
-    label.append(` ${name} (${age})`);
-    list.appendChild(label);
-  });
-
+  guessHelperEl.classList.remove("hidden");
+  guessHelperEl.innerHTML = "";
+  const hint = document.createElement("p");
+  hint.textContent = "Alter der angemeldeten Mitspieler (bei Bedarf ändern):";
+  const list = document.createElement("div");
+  list.className = "guess-age-list";
+  const sumEl = document.createElement("p");
+  sumEl.className = "guess-sum";
+  sumEl.setAttribute("aria-live", "polite");
+  guessHelperEl.appendChild(hint);
   guessHelperEl.appendChild(list);
   guessHelperEl.appendChild(sumEl);
+
+  function recomputeSum() {
+    const ages = playerEntries.map(([id]) => guessAges.get(id));
+    const valid = ages.length > 0 && ages.every((age) => age !== "" && Number.isInteger(Number(age)) && Number(age) >= 0);
+    currentGuessActualValue = valid ? ages.reduce((sum, age) => sum + Number(age), 0) : null;
+    sumEl.textContent = valid ? `Summe: ${currentGuessActualValue} Jahre` : "Bitte für alle angemeldeten Mitspieler ein gültiges Alter eintragen. Danach kann die Auswertung gezeigt werden.";
+    revealBtn.disabled = !valid;
+  }
+
+  playerEntries.forEach(([id, player]) => {
+    if (!guessAges.has(id)) {
+      const name = (player.name || "").trim().toLocaleLowerCase("de");
+      const match = Object.entries(current.knownAges || {}).find(([knownName]) =>
+        knownName.split("/").some((alias) => alias.trim().toLocaleLowerCase("de") === name)
+      );
+      guessAges.set(id, match ? String(match[1]) : "");
+    }
+    const label = document.createElement("label");
+    label.className = "guess-age-label";
+    const nameEl = document.createElement("span");
+    nameEl.textContent = player.name;
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0";
+    input.step = "1";
+    input.placeholder = "Alter";
+    input.value = guessAges.get(id);
+    input.addEventListener("input", () => {
+      guessAges.set(id, input.value);
+      recomputeSum();
+    });
+    label.append(nameEl, input);
+    list.appendChild(label);
+  });
   recomputeSum();
 }
 
@@ -169,6 +203,8 @@ gameRef.on("value", (snap) => {
   currentState = newState;
   currentQuestionIndex = newIndex;
   questionStartedAt = newStartedAt;
+  document.body.classList.toggle("page-finished", currentState === "finished");
+  setQuestionBackground(currentState === "question" || currentState === "reveal" ? getCurrentQuestion() : null);
 
   const names = Object.values(players);
   playerCountEl.textContent = names.length;
@@ -189,8 +225,49 @@ gameRef.on("value", (snap) => {
   renderScoreboard(scoreboardEl);
   renderScoreboard(finalScoreboardEl);
   showSection(currentState);
+  if (currentState === "reveal") renderReveal();
   if (isNewQuestion) startTimerBar(questionStartedAt);
 });
+
+function renderReveal() {
+  const current = getCurrentQuestion();
+  if (!current) return;
+  const round = allAnswers[currentQuestionIndex] || {};
+  const winners = Array.isArray(round._winners) ? round._winners : Object.values(round._winners || {});
+
+  if (current.type === "vote") {
+    const names = winners.map((id) => (players[id] ? players[id].name : "?")).join(", ");
+    const maxVotes = Object.values(round).filter((answer) => answer && answer.votedForPlayerId === winners[0]).length;
+    correctAnswerText.textContent = winners.length ? `Die meisten Stimmen bekommt: ${names} (${maxVotes} Stimmen)` : "Niemand hat abgestimmt.";
+  } else if (current.type === "guess") {
+    correctAnswerText.textContent = `Die tatsächliche Summe: ${round._actualValue} Jahre`;
+  } else {
+    correctAnswerText.textContent = `Richtige Antwort: ${current.answers[current.correct]}`;
+  }
+  explanationEl.textContent = current.explanation || "";
+  explanationEl.classList.toggle("hidden", !current.explanation);
+
+  playerAnswersEl.innerHTML = "";
+  Object.entries(players).forEach(([playerId, player]) => {
+    const answer = round[playerId];
+    let answerText = "Keine Antwort";
+    if (answer && current.type === "vote" && answer.votedForPlayerId) {
+      answerText = players[answer.votedForPlayerId]?.name || "Unbekannter Mitspieler";
+    } else if (answer && current.type === "guess" && typeof answer.guessValue === "number") {
+      answerText = `${answer.guessValue} Jahre`;
+    } else if (answer && (!current.type || current.type === "mc") && Number.isInteger(answer.answerIndex)) {
+      answerText = current.answers[answer.answerIndex] ?? "Ungültige Antwort";
+    }
+
+    const item = document.createElement("li");
+    const nameEl = document.createElement("span");
+    const answerEl = document.createElement("span");
+    nameEl.textContent = player.name;
+    answerEl.textContent = answerText;
+    item.append(nameEl, answerEl);
+    playerAnswersEl.appendChild(item);
+  });
+}
 
 function updateQuestionDisplay() {
   const current = getCurrentQuestion();
@@ -214,17 +291,17 @@ revealBtn.addEventListener("click", revealAnswer);
 
 async function revealAnswer() {
   if (revealInProgress || currentState !== "question") return;
+  const current = getCurrentQuestion();
+  if (!current || (current.type === "guess" && currentGuessActualValue === null)) return;
   revealInProgress = true;
   if (timerIntervalId) {
     clearInterval(timerIntervalId);
     timerIntervalId = null;
   }
-  const current = getCurrentQuestion();
   const answersSnap = await gameRef.child(`answers/${currentQuestionIndex}`).once("value");
   const answers = answersSnap.val() || {};
   const updates = {};
   let winners = [];
-  let revealText = "";
 
   if (current.type === "vote") {
     const voteCounts = {};
@@ -236,8 +313,6 @@ async function revealAnswer() {
     winners = Object.entries(voteCounts)
       .filter(([, count]) => count === maxVotes && maxVotes > 0)
       .map(([id]) => id);
-    const names = winners.map((id) => (players[id] ? players[id].name : "?")).join(", ");
-    revealText = winners.length ? `Die meisten Stimmen bekommt: ${names} (${maxVotes} Stimmen)` : "Niemand hat abgestimmt.";
   } else if (current.type === "guess") {
     const actualValue = currentGuessActualValue;
     let minDiff = Infinity;
@@ -249,13 +324,11 @@ async function revealAnswer() {
     winners = Object.entries(answers)
       .filter(([, a]) => typeof a.guessValue === "number" && Math.abs(a.guessValue - actualValue) === minDiff)
       .map(([playerId]) => playerId);
-    revealText = `Die tatsächliche Summe: ${actualValue} Jahre`;
     updates[`answers/${currentQuestionIndex}/_actualValue`] = actualValue;
   } else {
     winners = Object.entries(answers)
       .filter(([, a]) => a.answerIndex === current.correct)
       .map(([playerId]) => playerId);
-    revealText = `Richtige Antwort: ${current.answers[current.correct]}`;
   }
 
   winners.forEach((playerId) => {
@@ -266,7 +339,6 @@ async function revealAnswer() {
   updates["state"] = "reveal";
   await gameRef.update(updates);
 
-  correctAnswerText.textContent = revealText;
   revealInProgress = false;
 }
 

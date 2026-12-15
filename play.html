@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>🎄 X-MAS Quiz - Mitspielen</title>
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
-<body>
+<body class="page-play">
   <div class="stars"></div>
   <div class="moon"></div>
   <div class="bg-trees"></div>
@@ -50,6 +50,7 @@
     <section id="reveal-section" class="hidden">
       <h2 id="reveal-headline"></h2>
       <p id="correct-answer-text"></p>
+      <p id="explanation" class="explanation hidden"></p>
       <h3>Zwischenstand</h3>
       <ol id="scoreboard" class="player-list"></ol>
     </section>
@@ -64,8 +65,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="firebase-config.js?v=4"></script>
-  <script src="questions.js?v=4"></script>
-  <script src="play.js?v=4"></script>
+  <script src="questions.js?v=8"></script>
+  <script src="play.js?v=6"></script>
   <script src="music.js?v=4"></script>
 </body>
 </html>

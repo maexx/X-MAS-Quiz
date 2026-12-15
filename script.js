@@ -8,6 +8,8 @@ const questionCounter = document.getElementById("question-counter");
 const questionEmoji = document.getElementById("question-emoji");
 const questionText = document.getElementById("question-text");
 const answersEl = document.getElementById("answers");
+const explanationEl = document.getElementById("explanation");
+const nextBtn = document.getElementById("next-btn");
 const progressBar = document.getElementById("progress-bar");
 const quizSection = document.getElementById("quiz");
 const resultSection = document.getElementById("result");
@@ -16,10 +18,16 @@ const restartBtn = document.getElementById("restart-btn");
 
 function loadQuestion() {
   const current = questions[currentIndex];
+  document.body.classList.remove("page-finished");
+  setQuestionBackground(current);
   questionCounter.textContent = `Frage ${currentIndex + 1} von ${questions.length}`;
   questionEmoji.textContent = current.emoji || "";
   questionText.textContent = current.question;
   progressBar.style.width = `${(currentIndex / questions.length) * 100}%`;
+  explanationEl.textContent = "";
+  explanationEl.classList.add("hidden");
+  nextBtn.classList.add("hidden");
+  nextBtn.textContent = currentIndex === questions.length - 1 ? "Ergebnis anzeigen" : "Nächste Frage";
 
   answersEl.innerHTML = "";
   current.answers.forEach((answer, index) => {
@@ -48,17 +56,23 @@ function selectAnswer(index) {
     score++;
   }
 
-  setTimeout(() => {
-    currentIndex++;
-    if (currentIndex < questions.length) {
-      loadQuestion();
-    } else {
-      showResult();
-    }
-  }, 900);
+  explanationEl.textContent = current.explanation || "";
+  explanationEl.classList.toggle("hidden", !current.explanation);
+  nextBtn.classList.remove("hidden");
 }
 
+nextBtn.addEventListener("click", () => {
+  currentIndex++;
+  if (currentIndex < questions.length) {
+    loadQuestion();
+  } else {
+    showResult();
+  }
+});
+
 function showResult() {
+  setQuestionBackground(null);
+  document.body.classList.add("page-finished");
   progressBar.style.width = "100%";
   quizSection.classList.add("hidden");
   resultSection.classList.remove("hidden");
