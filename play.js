@@ -77,6 +77,7 @@ function showSection(state) {
   const joined = !!playerId;
   document.body.classList.toggle("page-finished", joined && state === "finished");
   setQuestionBackground(joined && (state === "question" || state === "reveal") ? getCurrentQuestion() : null);
+  setQuestionImage(joined && state === "question" ? getCurrentQuestion() : null);
   joinSection.classList.toggle("hidden", joined);
   switchPlayerEl.classList.toggle("hidden", !joined);
   if (joined) currentPlayerNameEl.textContent = playerName || "";

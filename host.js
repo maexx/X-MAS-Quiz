@@ -205,6 +205,7 @@ gameRef.on("value", (snap) => {
   questionStartedAt = newStartedAt;
   document.body.classList.toggle("page-finished", currentState === "finished");
   setQuestionBackground(currentState === "question" || currentState === "reveal" ? getCurrentQuestion() : null);
+  setQuestionImage(currentState === "question" ? getCurrentQuestion() : null);
 
   const names = Object.values(players);
   playerCountEl.textContent = names.length;

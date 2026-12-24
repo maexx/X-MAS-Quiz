@@ -176,7 +176,29 @@ const QUESTIONS = [
     backgroundImage: "Bilder/image-1797340550664.png",
     explanation: "Die Wurmlinger Kapelle liegt auf 474 Metern Höhe.",
   },
+  {
+    question: "Wie viele Zacken hat der Stern?",
+    answers: ["10", "12", "14", "16"],
+    correct: 1,
+    emoji: "⭐",
+    image: "Bilder/stern-quiz.jpg",
+    imageAlt: "Ein beleuchteter Stern auf einem Kreisverkehr",
+    explanation: "Der Stern hat 12 Zacken.",
+  },
 ];
+
+function setQuestionImage(question) {
+  const image = document.getElementById("question-image");
+  if (question && question.image) {
+    image.src = question.image;
+    image.alt = question.imageAlt;
+    image.classList.remove("hidden");
+  } else {
+    image.classList.add("hidden");
+    image.removeAttribute("src");
+    image.alt = "";
+  }
+}
 
 function setQuestionBackground(question) {
   if (question && question.backgroundImage) {

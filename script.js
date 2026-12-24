@@ -20,6 +20,7 @@ function loadQuestion() {
   const current = questions[currentIndex];
   document.body.classList.remove("page-finished");
   setQuestionBackground(current);
+  setQuestionImage(current);
   questionCounter.textContent = `Frage ${currentIndex + 1} von ${questions.length}`;
   questionEmoji.textContent = current.emoji || "";
   questionText.textContent = current.question;
