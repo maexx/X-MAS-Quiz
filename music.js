@@ -1,57 +1,57 @@
-// Spielt eine per Web Audio API synthetisierte "Jingle Bells"-Melodie (gemeinfrei, 1857) als Endlosschleife.
-const NOTE_FREQ = {
-  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.0, A4: 440.0, B4: 493.88, C5: 523.25,
-};
-
-// [Note, Dauer in Sekunden] – Refrain von "Jingle Bells"
-const MELODY = [
-  ["E4", 0.3], ["E4", 0.3], ["E4", 0.6],
-  ["E4", 0.3], ["E4", 0.3], ["E4", 0.6],
-  ["E4", 0.3], ["G4", 0.3], ["C4", 0.3], ["D4", 0.3], ["E4", 0.9],
-  ["F4", 0.3], ["F4", 0.3], ["F4", 0.3], ["F4", 0.3],
-  ["F4", 0.3], ["E4", 0.3], ["E4", 0.3], ["E4", 0.15], ["E4", 0.15],
-  ["E4", 0.3], ["D4", 0.3], ["D4", 0.3], ["E4", 0.3], ["D4", 0.6], ["G4", 0.9],
+const TRACKS = [
+  "Musik/lilex-snowlight-serenade-451021.mp3",
+  "Musik/leberch-we-wish-you-a-merry-christmas-437018.mp3",
+  "Musik/leberch-christmas-437016.mp3",
+  "Musik/gregorquendel-we-wish-you-a-merry-christmas-arranged-for-strings-182924.mp3",
+  "Musik/bernhard_schuermann-leise-rieselt-der-schnee-128570.mp3",
+  "Musik/alexgrohl-christmas-music-21048.mp3",
 ];
 
-let audioCtx = null;
+let playlist = [];
+let currentTrackIndex = 0;
 let musicEnabled = false;
-let loopTimeoutId = null;
+const audio = new Audio();
+audio.volume = 0.15;
 
-function playNote(freq, duration, startTime) {
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = "triangle";
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(0, startTime);
-  gain.gain.linearRampToValueAtTime(0.15, startTime + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-  osc.connect(gain).connect(audioCtx.destination);
-  osc.start(startTime);
-  osc.stop(startTime + duration + 0.05);
-}
-
-function scheduleLoop() {
-  if (!musicEnabled) return;
-  let t = audioCtx.currentTime + 0.1;
-  MELODY.forEach(([note, duration]) => {
-    playNote(NOTE_FREQ[note], duration * 0.9, t);
-    t += duration;
-  });
-  const totalDuration = MELODY.reduce((sum, [, duration]) => sum + duration, 0);
-  loopTimeoutId = setTimeout(() => scheduleLoop(), totalDuration * 1000);
-}
-
-function toggleMusic() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  musicEnabled = !musicEnabled;
-  if (musicEnabled) {
-    audioCtx.resume();
-    scheduleLoop();
-  } else if (loopTimeoutId) {
-    clearTimeout(loopTimeoutId);
+function shuffleTracks() {
+  playlist = [...TRACKS];
+  for (let i = playlist.length - 1; i > 0; i--) {
+    const randomIndex = Math.floor(Math.random() * (i + 1));
+    [playlist[i], playlist[randomIndex]] = [playlist[randomIndex], playlist[i]];
   }
+  currentTrackIndex = 0;
+}
+
+function playCurrentTrack() {
+  if (!musicEnabled) return;
+  audio.src = playlist[currentTrackIndex];
+  audio.play().catch(() => {
+    musicEnabled = false;
+    updateMusicButton();
+  });
+}
+
+function updateMusicButton() {
   const btn = document.getElementById("music-toggle-btn");
   if (btn) btn.textContent = musicEnabled ? "🔊" : "🔇";
 }
+
+function toggleMusic() {
+  musicEnabled = !musicEnabled;
+
+  if (musicEnabled) {
+    if (playlist.length === 0) shuffleTracks();
+    playCurrentTrack();
+  } else {
+    audio.pause();
+  }
+
+  updateMusicButton();
+}
+
+audio.addEventListener("ended", () => {
+  currentTrackIndex = (currentTrackIndex + 1) % playlist.length;
+  playCurrentTrack();
+});
 
 document.getElementById("music-toggle-btn")?.addEventListener("click", toggleMusic);
